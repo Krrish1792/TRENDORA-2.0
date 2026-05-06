@@ -4,6 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import AdminLayoutShell from "@/components/admin/AdminLayoutShell";
 
 type SettingsMap = Record<string, string>;
+type AspectRatioOption = "original" | "square" | "portrait" | "landscape" | "widescreen";
+
+const aspectRatioOptions: Array<{ value: AspectRatioOption; label: string }> = [
+  { value: "original", label: "Original Ratio (No Crop)" },
+  { value: "square", label: "Square (1:1)" },
+  { value: "portrait", label: "Portrait (4:5)" },
+  { value: "landscape", label: "Landscape (4:3)" },
+  { value: "widescreen", label: "Widescreen (16:9)" },
+];
 
 const imageConfigs = [
   { key: "hero_image_url", title: "Hero Model Photo", description: "Main image shown on landing page right side" },
@@ -12,21 +21,39 @@ const imageConfigs = [
   { key: "collection_minimal_url", title: "Minimal Collection Image", description: "Collections section image" },
 ] as const;
 
+const imageRatioSettingKey: Record<(typeof imageConfigs)[number]["key"], string> = {
+  hero_image_url: "hero_image_ratio",
+  collection_street_url: "collection_street_ratio",
+  collection_oversized_url: "collection_oversized_ratio",
+  collection_minimal_url: "collection_minimal_ratio",
+};
+
 function fileAccepts(file: File) {
   const ext = file.name.split(".").pop()?.toLowerCase() || "";
   return ["jpg", "jpeg", "png", "webp"].includes(ext);
+}
+
+function normalizeAspectRatio(value: string): AspectRatioOption {
+  if (aspectRatioOptions.some((option) => option.value === value)) {
+    return value as AspectRatioOption;
+  }
+  return "original";
 }
 
 function SettingImageUploader({
   title,
   description,
   value,
+  aspectRatio,
+  onAspectRatioChange,
   onUpload,
 }: {
   title: string;
   description: string;
   value: string;
-  onUpload: (file: File) => Promise<void>;
+  aspectRatio: AspectRatioOption;
+  onAspectRatioChange: (nextRatio: AspectRatioOption) => void;
+  onUpload: (file: File, aspectRatio: AspectRatioOption) => Promise<void>;
 }) {
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -55,7 +82,7 @@ function SettingImageUploader({
     setSuccess("");
     setIsSaving(true);
     try {
-      await onUpload(pendingFile);
+      await onUpload(pendingFile, aspectRatio);
       setPendingFile(null);
       setSuccess("Saved successfully.");
     } catch (uploadError) {
@@ -69,13 +96,47 @@ function SettingImageUploader({
     <div className="rounded-2xl border border-[#262626] bg-card p-5">
       <h3 className="font-bebas text-3xl text-white">{title}</h3>
       <p className="mb-4 font-inter text-sm text-gray-400">{description}</p>
-      <div className="mb-4 h-44 overflow-hidden rounded-xl border border-[#333333] bg-[#111111]">
+      <div
+        className={`mb-4 overflow-hidden rounded-xl border border-[#333333] bg-[#111111] ${
+          aspectRatio === "original" ? "h-44" : ""
+        }`}
+        style={
+          aspectRatio === "original"
+            ? undefined
+            : {
+                aspectRatio:
+                  aspectRatio === "square"
+                    ? "1 / 1"
+                    : aspectRatio === "portrait"
+                      ? "4 / 5"
+                      : aspectRatio === "landscape"
+                        ? "4 / 3"
+                        : "16 / 9",
+              }
+        }
+      >
         {previewUrl ? (
-          <img src={previewUrl} alt={title} className="h-full w-full object-cover" />
+          <img
+            src={previewUrl}
+            alt={title}
+            className={`h-full w-full ${aspectRatio === "original" ? "object-contain" : "object-cover"}`}
+          />
         ) : (
           <div className="flex h-full items-center justify-center font-inter text-sm text-gray-500">No image uploaded yet</div>
         )}
       </div>
+      <label className="mb-2 block font-inter text-xs uppercase tracking-[0.12em] text-gray-500">Select Aspect Ratio</label>
+      <select
+        value={aspectRatio}
+        onChange={(event) => onAspectRatioChange(event.target.value as AspectRatioOption)}
+        className="mb-3 block w-full rounded-xl border border-[#2A2A2A] bg-[#151515] px-4 py-3 font-inter text-sm text-white outline-none focus:border-purple"
+      >
+        {aspectRatioOptions.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
       <input
         type="file"
         accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
@@ -142,16 +203,29 @@ export default function AdminContentPage() {
     void loadSettings();
   }, []);
 
-  const uploadImage = async (key: string, file: File) => {
+  const uploadImage = async (key: (typeof imageConfigs)[number]["key"], file: File, aspectRatio: AspectRatioOption) => {
     const body = new FormData();
     body.append("key", key);
     body.append("image", file);
+    body.append("aspect_ratio", aspectRatio);
     const response = await fetch("/api/admin/content", { method: "POST", body });
-    const result = (await response.json()) as { success?: boolean; error?: string; value?: string };
+    const result = (await response.json()) as {
+      success?: boolean;
+      error?: string;
+      value?: string;
+      aspect_ratio_key?: string;
+      aspect_ratio_value?: string;
+    };
     if (!response.ok || !result.success || !result.value) {
       throw new Error(result.error || "Failed to upload image");
     }
-    setSettings((prev) => ({ ...prev, [key]: result.value! }));
+    setSettings((prev) => ({
+      ...prev,
+      [key]: result.value!,
+      ...(result.aspect_ratio_key && result.aspect_ratio_value
+        ? { [result.aspect_ratio_key]: result.aspect_ratio_value }
+        : {}),
+    }));
   };
 
   const saveTextSetting = async (key: string, value: string) => {
@@ -198,7 +272,9 @@ export default function AdminContentPage() {
           title="Hero Model Photo"
           description="Main image shown on landing page right side"
           value={settings.hero_image_url || ""}
-          onUpload={(file) => uploadImage("hero_image_url", file)}
+          aspectRatio={normalizeAspectRatio(settings.hero_image_ratio || "original")}
+          onAspectRatioChange={(nextRatio) => setSettings((prev) => ({ ...prev, hero_image_ratio: nextRatio }))}
+          onUpload={(file, aspectRatio) => uploadImage("hero_image_url", file, aspectRatio)}
         />
       </div>
 
@@ -214,7 +290,11 @@ export default function AdminContentPage() {
                 title={config.title}
                 description={config.description}
                 value={settings[config.key] || ""}
-                onUpload={(file) => uploadImage(config.key, file)}
+                aspectRatio={normalizeAspectRatio(settings[imageRatioSettingKey[config.key]] || "original")}
+                onAspectRatioChange={(nextRatio) =>
+                  setSettings((prev) => ({ ...prev, [imageRatioSettingKey[config.key]]: nextRatio }))
+                }
+                onUpload={(file, aspectRatio) => uploadImage(config.key, file, aspectRatio)}
               />
             ))}
         </div>

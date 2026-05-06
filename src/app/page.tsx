@@ -12,6 +12,22 @@ type ContentSetting = {
 };
 
 type ContentMap = Record<string, string>;
+type AspectRatioOption = "original" | "square" | "portrait" | "landscape" | "widescreen";
+
+function normalizeAspectRatio(value?: string): AspectRatioOption {
+  if (value === "square" || value === "portrait" || value === "landscape" || value === "widescreen") {
+    return value;
+  }
+  return "original";
+}
+
+function aspectRatioStyle(aspectRatio: AspectRatioOption) {
+  if (aspectRatio === "square") return { aspectRatio: "1 / 1" };
+  if (aspectRatio === "portrait") return { aspectRatio: "4 / 5" };
+  if (aspectRatio === "landscape") return { aspectRatio: "4 / 3" };
+  if (aspectRatio === "widescreen") return { aspectRatio: "16 / 9" };
+  return undefined;
+}
 
 // Navbar Component
 function Navbar() {
@@ -40,7 +56,7 @@ function Navbar() {
 }
 
 // Hero Section
-function Hero({ heroImage }: { heroImage?: string }) {
+function Hero({ heroImage, heroImageRatio }: { heroImage?: string; heroImageRatio: AspectRatioOption }) {
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -113,10 +129,15 @@ function Hero({ heroImage }: { heroImage?: string }) {
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.8, delay: 0.4 }}
-          className="relative h-[500px] rounded-2xl overflow-hidden"
+          className={`relative rounded-2xl overflow-hidden ${heroImageRatio === "original" ? "h-[500px]" : ""}`}
+          style={aspectRatioStyle(heroImageRatio)}
         >
           {heroImage ? (
-            <img src={heroImage} alt="Trendora Hero Model" className="h-full w-full object-cover" />
+            <img
+              src={heroImage}
+              alt="Trendora Hero Model"
+              className={`h-full w-full ${heroImageRatio === "original" ? "object-contain" : "object-cover"}`}
+            />
           ) : (
             <>
               <div className="absolute inset-0 bg-gradient-to-br from-card-light to-card" />
@@ -312,6 +333,11 @@ function Collections({ content }: { content: ContentMap }) {
     Oversized: content.collection_oversized_url,
     Minimal: content.collection_minimal_url,
   };
+  const collectionRatioMap: Record<string, AspectRatioOption> = {
+    Street: normalizeAspectRatio(content.collection_street_ratio),
+    Oversized: normalizeAspectRatio(content.collection_oversized_ratio),
+    Minimal: normalizeAspectRatio(content.collection_minimal_ratio),
+  };
 
   return (
     <section className="py-24 px-6">
@@ -335,13 +361,18 @@ function Collections({ content }: { content: ContentMap }) {
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: index * 0.1 }}
               whileHover={{ scale: 1.02 }}
-              className="relative h-80 bg-card rounded-2xl overflow-hidden group cursor-pointer border border-border hover:border-purple transition-all"
+              className={`relative bg-card rounded-2xl overflow-hidden group cursor-pointer border border-border hover:border-purple transition-all ${
+                collectionRatioMap[collection] === "original" ? "h-80" : ""
+              }`}
+              style={aspectRatioStyle(collectionRatioMap[collection])}
             >
               {collectionImageMap[collection] ? (
                 <img
                   src={collectionImageMap[collection]}
                   alt={`${collection} Collection`}
-                  className="absolute inset-0 h-full w-full object-cover"
+                  className={`absolute inset-0 h-full w-full ${
+                    collectionRatioMap[collection] === "original" ? "object-contain" : "object-cover"
+                  }`}
                 />
               ) : null}
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
@@ -436,6 +467,7 @@ export default function Home() {
   }, []);
 
   const featuredLabel = useMemo(() => content.featured_drop_label || "Featured Drop", [content.featured_drop_label]);
+  const heroImageRatio = useMemo(() => normalizeAspectRatio(content.hero_image_ratio), [content.hero_image_ratio]);
   const footerTagline = useMemo(
     () => content.footer_tagline || "India's First Style Identity Platform",
     [content.footer_tagline],
@@ -444,7 +476,7 @@ export default function Home() {
   return (
     <main className="min-h-screen">
       <Navbar />
-      <Hero heroImage={content.hero_image_url} />
+      <Hero heroImage={content.hero_image_url} heroImageRatio={heroImageRatio} />
       <FeaturedDrop label={featuredLabel} />
       <Tribes />
       <HowItWorks />

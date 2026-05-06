@@ -18,6 +18,15 @@ const FILE_NAME_BY_KEY: Record<string, string> = {
   collection_minimal_url: "collection-minimal",
 };
 
+const ASPECT_RATIO_BY_KEY: Record<string, string> = {
+  hero_image_url: "hero_image_ratio",
+  collection_street_url: "collection_street_ratio",
+  collection_oversized_url: "collection_oversized_ratio",
+  collection_minimal_url: "collection_minimal_ratio",
+};
+
+const VALID_ASPECT_RATIOS = new Set(["original", "square", "portrait", "landscape", "widescreen"]);
+
 function getExtension(fileName: string) {
   return fileName.split(".").pop()?.toLowerCase() || "jpg";
 }
@@ -78,6 +87,8 @@ export async function POST(request: Request) {
 
     const filePath = `${FILE_NAME_BY_KEY[key]}.${ext}`;
     const fileBuffer = Buffer.from(await imageFile.arrayBuffer());
+    const incomingAspectRatio = String(formData.get("aspect_ratio") || "original").toLowerCase();
+    const aspectRatio = VALID_ASPECT_RATIOS.has(incomingAspectRatio) ? incomingAspectRatio : "original";
 
     const { error: uploadError } = await supabaseAdmin.storage.from("content").upload(filePath, fileBuffer, {
       contentType: imageFile.type || "image/jpeg",
@@ -93,7 +104,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: saveError.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, key, value: urlData.publicUrl });
+    const aspectRatioKey = ASPECT_RATIO_BY_KEY[key];
+    if (aspectRatioKey) {
+      const { error: ratioSaveError } = await upsertSetting(aspectRatioKey, aspectRatio);
+      if (ratioSaveError) {
+        return NextResponse.json({ success: false, error: ratioSaveError.message }, { status: 500 });
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      key,
+      value: urlData.publicUrl,
+      aspect_ratio_key: aspectRatioKey,
+      aspect_ratio_value: aspectRatio,
+    });
   }
 
   if (TEXT_KEYS.has(key)) {
