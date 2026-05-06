@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, ShoppingBag, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -27,9 +28,12 @@ function Navbar() {
           <a href="#drops" className="text-gray-400 hover:text-white transition-colors">Drops</a>
         </div>
 
-        <button className="bg-purple text-white px-6 py-2 rounded-full font-inter text-sm font-semibold hover:bg-opacity-90 transition-all btn-glow">
+        <Link
+          href="/quiz"
+          className="bg-purple text-white px-6 py-2 rounded-full font-inter text-sm font-semibold hover:bg-opacity-90 transition-all btn-glow"
+        >
           FIND YOUR TRIBE
-        </button>
+        </Link>
       </div>
     </nav>
   );
@@ -89,13 +93,19 @@ function Hero({ heroImage }: { heroImage?: string }) {
           </motion.p>
 
           <motion.div variants={itemVariants} className="flex gap-4 pt-4">
-            <button className="bg-card-light text-white px-8 py-4 rounded-full font-inter font-semibold hover:bg-purple transition-all btn-glow flex items-center gap-2">
+            <Link
+              href="/quiz"
+              className="bg-card-light text-white px-8 py-4 rounded-full font-inter font-semibold hover:bg-purple transition-all btn-glow flex items-center gap-2"
+            >
               FIND YOUR TRIBE
               <ArrowRight className="w-4 h-4" />
-            </button>
-            <button className="border border-white/30 text-white px-8 py-4 rounded-full font-inter font-semibold hover:border-purple hover:text-purple transition-all">
+            </Link>
+            <a
+              href="#drops"
+              className="border border-white/30 text-white px-8 py-4 rounded-full font-inter font-semibold hover:border-purple hover:text-purple transition-all"
+            >
               EXPLORE DROPS
-            </button>
+            </a>
           </motion.div>
         </motion.div>
 
@@ -182,16 +192,19 @@ function FeaturedDrop({ label }: { label: string }) {
 function Tribes() {
   const tribes = [
     {
+      slug: "void-collective",
       name: "VOID COLLECTIVE",
       desc: "Dark. Minimal. Raw. Silent.",
       accent: "#9B5DE5",
     },
     {
+      slug: "solar-rebels",
       name: "SOLAR REBELS",
       desc: "Vibrant. Street. Bold. Loud.",
       accent: "#F72585",
     },
     {
+      slug: "earth-nomads",
       name: "EARTH NOMADS",
       desc: "Earthy. Cultural. Real. Rooted.",
       accent: "#4CAF50",
@@ -230,12 +243,13 @@ function Tribes() {
                   {tribe.name}
                 </h3>
                 <p className="text-gray-500 mb-6 font-inter">{tribe.desc}</p>
-                <button
-                  className="border border-white/30 text-white px-6 py-3 rounded-full font-inter text-sm font-semibold hover:border-purple hover:text-purple transition-all"
+                <Link
+                  href={`/tribe/${tribe.slug}`}
+                  className="inline-block border border-white/30 text-white px-6 py-3 rounded-full font-inter text-sm font-semibold hover:border-purple hover:text-purple transition-all"
                   style={{ borderColor: `${tribe.accent}40` }}
                 >
                   Explore Tribe
-                </button>
+                </Link>
               </div>
             </motion.div>
           ))}
