@@ -24,4 +24,11 @@
 - [x] 2026-05-06: Admin Product Management (/admin/products/add, /admin/products, /api/admin/products) - Add/edit/delete/toggle-active products via Supabase JS with Storage upload + public URL generation
 - [x] 2026-05-06: Admin Orders + Users (/admin/orders, /admin/users, /api/admin/orders, /api/admin/users) - Order status workflow and style-results user directory using Supabase JS queries
 - [x] 2026-05-06: Admin Content Management (/admin/content, /api/admin/content, /api/content-settings) - Hero/collection image upload + text settings persisted in Supabase and reflected on landing page
+- [x] 2026-05-06: Deployment Readiness - Env check, production build pass, GitHub main branch push, and static asset path casing fix (`public/upi-qr.png`) for Linux hosts
+
+## Deployment
+- GitHub Repo: https://github.com/Krrish1792/TRENDORA-2.0
+- Live Vercel URL: Pending (requires successful `vercel login` / valid token on local machine)
+- Admin URL: `<LIVE_URL>/admin` (after Vercel deployment completes)
+- Note: Razorpay integration remains pending until June (UPI QR active)
 
