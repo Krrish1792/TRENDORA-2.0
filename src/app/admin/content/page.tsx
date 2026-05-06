@@ -2,16 +2,34 @@
 
 import { useEffect, useMemo, useState } from "react";
 import AdminLayoutShell from "@/components/admin/AdminLayoutShell";
+import Cropper, { Area } from "react-easy-crop";
 
 type SettingsMap = Record<string, string>;
 type AspectRatioOption = "original" | "square" | "portrait" | "landscape" | "widescreen";
+type ExtendedAspectRatioOption =
+  | AspectRatioOption
+  | "ratio_16_9"
+  | "ratio_4_3"
+  | "ratio_235_1"
+  | "ratio_2_1"
+  | "ratio_185_1"
+  | "ratio_9_16"
+  | "ratio_3_4"
+  | "ratio_58inch"
+  | "custom";
 
-const aspectRatioOptions: Array<{ value: AspectRatioOption; label: string }> = [
+const aspectRatioOptions: Array<{ value: ExtendedAspectRatioOption; label: string }> = [
   { value: "original", label: "Original Ratio (No Crop)" },
-  { value: "square", label: "Square (1:1)" },
-  { value: "portrait", label: "Portrait (4:5)" },
-  { value: "landscape", label: "Landscape (4:3)" },
-  { value: "widescreen", label: "Widescreen (16:9)" },
+  { value: "custom", label: "Custom" },
+  { value: "ratio_16_9", label: "16:9" },
+  { value: "ratio_4_3", label: "4:3" },
+  { value: "ratio_235_1", label: "2.35:1" },
+  { value: "ratio_2_1", label: "2:1" },
+  { value: "ratio_185_1", label: "1.85:1" },
+  { value: "ratio_9_16", label: "9:16" },
+  { value: "ratio_3_4", label: "3:4" },
+  { value: "ratio_58inch", label: "5.8-inch" },
+  { value: "square", label: "1:1" },
 ];
 
 const imageConfigs = [
@@ -33,11 +51,65 @@ function fileAccepts(file: File) {
   return ["jpg", "jpeg", "png", "webp"].includes(ext);
 }
 
-function normalizeAspectRatio(value: string): AspectRatioOption {
+function normalizeAspectRatio(value: string): ExtendedAspectRatioOption {
   if (aspectRatioOptions.some((option) => option.value === value)) {
-    return value as AspectRatioOption;
+    return value as ExtendedAspectRatioOption;
   }
   return "original";
+}
+
+function getAspectRatioNumber(aspectRatio: ExtendedAspectRatioOption, customRatio: number) {
+  if (aspectRatio === "ratio_16_9" || aspectRatio === "widescreen") return 16 / 9;
+  if (aspectRatio === "ratio_4_3" || aspectRatio === "landscape") return 4 / 3;
+  if (aspectRatio === "ratio_235_1") return 2.35 / 1;
+  if (aspectRatio === "ratio_2_1") return 2 / 1;
+  if (aspectRatio === "ratio_185_1") return 1.85 / 1;
+  if (aspectRatio === "ratio_9_16") return 9 / 16;
+  if (aspectRatio === "ratio_3_4" || aspectRatio === "portrait") return 3 / 4;
+  if (aspectRatio === "ratio_58inch") return 9 / 19.5;
+  if (aspectRatio === "square") return 1;
+  if (aspectRatio === "custom") return customRatio;
+  return undefined;
+}
+
+async function createCroppedImage(
+  imageSrc: string,
+  pixelCrop: Area,
+  outputWidth: number,
+  outputHeight: number,
+  mimeType: string,
+) {
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Failed to load image for crop."));
+    img.src = imageSrc;
+  });
+
+  const canvas = document.createElement("canvas");
+  canvas.width = outputWidth;
+  canvas.height = outputHeight;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas context unavailable.");
+
+  ctx.drawImage(
+    image,
+    pixelCrop.x,
+    pixelCrop.y,
+    pixelCrop.width,
+    pixelCrop.height,
+    0,
+    0,
+    outputWidth,
+    outputHeight,
+  );
+
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob((value) => resolve(value), mimeType, 0.95);
+  });
+
+  if (!blob) throw new Error("Failed to create image blob.");
+  return blob;
 }
 
 function SettingImageUploader({
@@ -51,16 +123,24 @@ function SettingImageUploader({
   title: string;
   description: string;
   value: string;
-  aspectRatio: AspectRatioOption;
-  onAspectRatioChange: (nextRatio: AspectRatioOption) => void;
+  aspectRatio: ExtendedAspectRatioOption;
+  onAspectRatioChange: (nextRatio: ExtendedAspectRatioOption) => void;
   onUpload: (file: File, aspectRatio: AspectRatioOption) => Promise<void>;
 }) {
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [cropPixels, setCropPixels] = useState<Area | null>(null);
+  const [customRatio, setCustomRatio] = useState(1);
+  const [resizeWidth, setResizeWidth] = useState(1080);
+  const [resizeHeight, setResizeHeight] = useState(1080);
 
   const previewUrl = useMemo(() => (pendingFile ? URL.createObjectURL(pendingFile) : value), [pendingFile, value]);
+  const activeRatio = getAspectRatioNumber(aspectRatio, customRatio);
 
   const handleSave = async () => {
     if (!pendingFile) {
@@ -82,13 +162,58 @@ function SettingImageUploader({
     setSuccess("");
     setIsSaving(true);
     try {
-      await onUpload(pendingFile, aspectRatio);
+      await onUpload(
+        pendingFile,
+        aspectRatio === "square" ||
+          aspectRatio === "portrait" ||
+          aspectRatio === "landscape" ||
+          aspectRatio === "widescreen" ||
+          aspectRatio === "original"
+          ? aspectRatio
+          : "original",
+      );
       setPendingFile(null);
       setSuccess("Saved successfully.");
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Upload failed.");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleProcess = async () => {
+    if (!pendingFile) {
+      setError("Select an image first.");
+      return;
+    }
+
+    if (!cropPixels) {
+      setError("Adjust crop first.");
+      return;
+    }
+
+    if (resizeWidth < 100 || resizeHeight < 100) {
+      setError("Resize dimensions must be at least 100x100.");
+      return;
+    }
+
+    setError("");
+    setIsProcessing(true);
+    try {
+      const blob = await createCroppedImage(
+        previewUrl,
+        cropPixels,
+        resizeWidth,
+        resizeHeight,
+        pendingFile.type || "image/jpeg",
+      );
+      const processed = new File([blob], pendingFile.name, { type: pendingFile.type || "image/jpeg" });
+      setPendingFile(processed);
+      setSuccess("Crop + resize applied.");
+    } catch (processError) {
+      setError(processError instanceof Error ? processError.message : "Failed to process image.");
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -128,7 +253,7 @@ function SettingImageUploader({
       <label className="mb-2 block font-inter text-xs uppercase tracking-[0.12em] text-gray-500">Select Aspect Ratio</label>
       <select
         value={aspectRatio}
-        onChange={(event) => onAspectRatioChange(event.target.value as AspectRatioOption)}
+        onChange={(event) => onAspectRatioChange(event.target.value as ExtendedAspectRatioOption)}
         className="mb-3 block w-full rounded-xl border border-[#2A2A2A] bg-[#151515] px-4 py-3 font-inter text-sm text-white outline-none focus:border-purple"
       >
         {aspectRatioOptions.map((option) => (
@@ -143,10 +268,83 @@ function SettingImageUploader({
         onChange={(event) => setPendingFile(event.target.files?.[0] || null)}
         className="mb-3 block w-full rounded-xl border border-dashed border-[#333333] bg-[#161616] p-3 font-inter text-sm text-gray-300 hover:bg-[#1A1A1A]"
       />
+      {pendingFile ? (
+        <div className="mb-3 rounded-xl border border-[#2A2A2A] bg-[#141414] p-3">
+          <p className="mb-2 font-inter text-xs uppercase tracking-[0.12em] text-gray-400">Crop & Resize</p>
+          <div className="relative mb-3 h-56 overflow-hidden rounded-lg bg-black">
+            <Cropper
+              image={previewUrl}
+              crop={crop}
+              zoom={zoom}
+              aspect={activeRatio}
+              onCropChange={setCrop}
+              onZoomChange={setZoom}
+              onCropComplete={(_, croppedAreaPixels) => setCropPixels(croppedAreaPixels)}
+              objectFit="contain"
+            />
+          </div>
+          {aspectRatio === "custom" ? (
+            <div className="mb-3">
+              <label className="mb-1 block font-inter text-xs text-gray-400">Custom ratio (width / height)</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.2"
+                max="5"
+                value={customRatio}
+                onChange={(event) => setCustomRatio(Number(event.target.value) || 1)}
+                className="w-full rounded-lg border border-[#2A2A2A] bg-[#151515] px-3 py-2 font-inter text-sm text-white outline-none focus:border-purple"
+              />
+            </div>
+          ) : null}
+          <div className="mb-3">
+            <label className="mb-1 block font-inter text-xs text-gray-400">Zoom</label>
+            <input
+              type="range"
+              min="1"
+              max="3"
+              step="0.01"
+              value={zoom}
+              onChange={(event) => setZoom(Number(event.target.value))}
+              className="w-full"
+            />
+          </div>
+          <div className="mb-3 grid gap-3 md:grid-cols-2">
+            <div>
+              <label className="mb-1 block font-inter text-xs text-gray-400">Output Width (px)</label>
+              <input
+                type="number"
+                min={100}
+                value={resizeWidth}
+                onChange={(event) => setResizeWidth(Number(event.target.value) || 1080)}
+                className="w-full rounded-lg border border-[#2A2A2A] bg-[#151515] px-3 py-2 font-inter text-sm text-white outline-none focus:border-purple"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-inter text-xs text-gray-400">Output Height (px)</label>
+              <input
+                type="number"
+                min={100}
+                value={resizeHeight}
+                onChange={(event) => setResizeHeight(Number(event.target.value) || 1080)}
+                className="w-full rounded-lg border border-[#2A2A2A] bg-[#151515] px-3 py-2 font-inter text-sm text-white outline-none focus:border-purple"
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleProcess()}
+            disabled={isProcessing}
+            className="w-full rounded-lg border border-purple/50 bg-purple/10 py-2 font-inter text-sm text-purple hover:bg-purple/20 disabled:opacity-50"
+          >
+            {isProcessing ? "PROCESSING..." : "APPLY CROP + RESIZE"}
+          </button>
+        </div>
+      ) : null}
       <button
         type="button"
         onClick={() => void handleSave()}
-        disabled={isSaving}
+        disabled={isSaving || isProcessing}
         className="w-full rounded-xl bg-purple py-3 font-bebas text-xl tracking-[0.08em] hover:bg-[#8B4DD5] disabled:opacity-50"
       >
         {isSaving ? "SAVING..." : "SAVE"}
@@ -274,7 +472,19 @@ export default function AdminContentPage() {
           value={settings.hero_image_url || ""}
           aspectRatio={normalizeAspectRatio(settings.hero_image_ratio || "original")}
           onAspectRatioChange={(nextRatio) => setSettings((prev) => ({ ...prev, hero_image_ratio: nextRatio }))}
-          onUpload={(file, aspectRatio) => uploadImage("hero_image_url", file, aspectRatio)}
+          onUpload={(file, selectedRatio) =>
+            uploadImage(
+              "hero_image_url",
+              file,
+              selectedRatio === "square" ||
+                selectedRatio === "portrait" ||
+                selectedRatio === "landscape" ||
+                selectedRatio === "widescreen" ||
+                selectedRatio === "original"
+                ? selectedRatio
+                : "original",
+            )
+          }
         />
       </div>
 
@@ -294,7 +504,19 @@ export default function AdminContentPage() {
                 onAspectRatioChange={(nextRatio) =>
                   setSettings((prev) => ({ ...prev, [imageRatioSettingKey[config.key]]: nextRatio }))
                 }
-                onUpload={(file, aspectRatio) => uploadImage(config.key, file, aspectRatio)}
+                onUpload={(file, selectedRatio) =>
+                  uploadImage(
+                    config.key,
+                    file,
+                    selectedRatio === "square" ||
+                      selectedRatio === "portrait" ||
+                      selectedRatio === "landscape" ||
+                      selectedRatio === "widescreen" ||
+                      selectedRatio === "original"
+                      ? selectedRatio
+                      : "original",
+                  )
+                }
               />
             ))}
         </div>
