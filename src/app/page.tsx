@@ -82,9 +82,9 @@ function Hero({ heroImage, heroImageRatio }: { heroImage?: string; heroImageRati
   return (
     <section className="min-h-screen flex items-center justify-center pt-20 px-6 relative overflow-hidden">
       {/* Background gradient */}
-      <div className="absolute inset-0 bg-gradient-to-br from-purple/5 via-transparent to-pink/5" />
+      <div className="absolute inset-0 bg-gradient-to-br from-purple/5 via-transparent to-pink/5 pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto w-full grid md:grid-cols-2 gap-12 items-center">
+      <div className="relative z-10 max-w-7xl mx-auto w-full grid md:grid-cols-2 gap-12 items-center">
         <motion.div
           variants={containerVariants}
           initial="hidden"
@@ -116,12 +116,12 @@ function Hero({ heroImage, heroImageRatio }: { heroImage?: string; heroImageRati
               FIND YOUR TRIBE
               <ArrowRight className="w-4 h-4" />
             </Link>
-            <a
-              href="#drops"
+            <Link
+              href="/#drops"
               className="border border-white/30 text-white px-8 py-4 rounded-full font-inter font-semibold hover:border-purple hover:text-purple transition-all"
             >
               EXPLORE DROPS
-            </a>
+            </Link>
           </motion.div>
         </motion.div>
 
@@ -161,12 +161,32 @@ function Hero({ heroImage, heroImageRatio }: { heroImage?: string; heroImageRati
 }
 
 // Featured Drop Section
-function FeaturedDrop({ label }: { label: string }) {
+function FeaturedDrop({ label, content }: { label: string; content: ContentMap }) {
   const products = [
-    { name: "Void Oversized Tee", category: "T-Shirts" },
-    { name: "Solar Cargo Pants", category: "Bottoms" },
-    { name: "Earth Utility Vest", category: "Outerwear" },
-    { name: "Minimal Hoodie", category: "Hoodies" },
+    {
+      name: "Void Oversized Tee",
+      category: "T-Shirts",
+      image: content.featured_drop_1_url,
+      href: "/tribe/void-collective",
+    },
+    {
+      name: "Solar Cargo Pants",
+      category: "Bottoms",
+      image: content.featured_drop_2_url,
+      href: "/tribe/solar-rebels",
+    },
+    {
+      name: "Earth Utility Vest",
+      category: "Outerwear",
+      image: content.featured_drop_3_url,
+      href: "/tribe/earth-nomads",
+    },
+    {
+      name: "Minimal Hoodie",
+      category: "Hoodies",
+      image: content.featured_drop_4_url,
+      href: "/tribe/void-collective",
+    },
   ];
 
   return (
@@ -191,16 +211,22 @@ function FeaturedDrop({ label }: { label: string }) {
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: index * 0.1 }}
               whileHover={{ scale: 1.03 }}
-              className="group bg-card rounded-xl p-4 border border-border hover:border-purple transition-all cursor-pointer"
+              className="group bg-card rounded-xl p-4 border border-border hover:border-purple transition-all"
             >
-              <div className="aspect-square bg-card-light rounded-lg mb-4 flex items-center justify-center">
-                <ShoppingBag className="w-12 h-12 text-gray-700" />
-              </div>
+              <Link href={product.href} className="block">
+                <div className="aspect-square bg-card-light rounded-lg mb-4 flex items-center justify-center overflow-hidden">
+                  {product.image ? (
+                    <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
+                  ) : (
+                    <ShoppingBag className="w-12 h-12 text-gray-700" />
+                  )}
+                </div>
+              </Link>
               <h3 className="font-inter font-semibold text-white mb-1">{product.name}</h3>
               <p className="text-gray-500 text-sm mb-3">{product.category}</p>
-              <a href="#" className="text-purple text-sm font-semibold hover:text-pink transition-colors">
+              <Link href={product.href} className="text-purple text-sm font-semibold hover:text-pink transition-colors">
                 Shop Now →
-              </a>
+              </Link>
             </motion.div>
           ))}
         </div>
@@ -254,9 +280,9 @@ function Tribes() {
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: index * 0.1 }}
               whileHover={{ scale: 1.02 }}
-              className="gradient-border rounded-2xl p-[2px] cursor-pointer"
+              className="gradient-border rounded-2xl p-[2px]"
             >
-              <div className="bg-card-light rounded-2xl p-8 h-full">
+              <Link href={`/tribe/${tribe.slug}`} className="block bg-card-light rounded-2xl p-8 h-full">
                 <h3
                   className="text-3xl font-bebas mb-3"
                   style={{ color: tribe.accent }}
@@ -264,14 +290,13 @@ function Tribes() {
                   {tribe.name}
                 </h3>
                 <p className="text-gray-500 mb-6 font-inter">{tribe.desc}</p>
-                <Link
-                  href={`/tribe/${tribe.slug}`}
+                <span
                   className="inline-block border border-white/30 text-white px-6 py-3 rounded-full font-inter text-sm font-semibold hover:border-purple hover:text-purple transition-all"
                   style={{ borderColor: `${tribe.accent}40` }}
                 >
                   Explore Tribe
-                </Link>
-              </div>
+                </span>
+              </Link>
             </motion.div>
           ))}
         </div>
@@ -477,7 +502,7 @@ export default function Home() {
     <main className="min-h-screen">
       <Navbar />
       <Hero heroImage={content.hero_image_url} heroImageRatio={heroImageRatio} />
-      <FeaturedDrop label={featuredLabel} />
+      <FeaturedDrop label={featuredLabel} content={content} />
       <Tribes />
       <HowItWorks />
       <Collections content={content} />

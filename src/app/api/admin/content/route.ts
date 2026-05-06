@@ -7,6 +7,10 @@ const IMAGE_KEYS = new Set([
   "collection_street_url",
   "collection_oversized_url",
   "collection_minimal_url",
+  "featured_drop_1_url",
+  "featured_drop_2_url",
+  "featured_drop_3_url",
+  "featured_drop_4_url",
 ]);
 
 const TEXT_KEYS = new Set(["featured_drop_label", "instagram_url", "twitter_url", "footer_tagline"]);
@@ -16,6 +20,10 @@ const FILE_NAME_BY_KEY: Record<string, string> = {
   collection_street_url: "collection-street",
   collection_oversized_url: "collection-oversized",
   collection_minimal_url: "collection-minimal",
+  featured_drop_1_url: "featured-drop-1",
+  featured_drop_2_url: "featured-drop-2",
+  featured_drop_3_url: "featured-drop-3",
+  featured_drop_4_url: "featured-drop-4",
 };
 
 const ASPECT_RATIO_BY_KEY: Record<string, string> = {
@@ -23,6 +31,10 @@ const ASPECT_RATIO_BY_KEY: Record<string, string> = {
   collection_street_url: "collection_street_ratio",
   collection_oversized_url: "collection_oversized_ratio",
   collection_minimal_url: "collection_minimal_ratio",
+  featured_drop_1_url: "featured_drop_1_ratio",
+  featured_drop_2_url: "featured_drop_2_ratio",
+  featured_drop_3_url: "featured_drop_3_ratio",
+  featured_drop_4_url: "featured_drop_4_ratio",
 };
 
 const VALID_ASPECT_RATIOS = new Set(["original", "square", "portrait", "landscape", "widescreen"]);

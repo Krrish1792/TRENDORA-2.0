@@ -37,6 +37,10 @@ const imageConfigs = [
   { key: "collection_street_url", title: "Street Collection Image", description: "Collections section image" },
   { key: "collection_oversized_url", title: "Oversized Collection Image", description: "Collections section image" },
   { key: "collection_minimal_url", title: "Minimal Collection Image", description: "Collections section image" },
+  { key: "featured_drop_1_url", title: "Featured Drop Image 1", description: "Featured drop first card image" },
+  { key: "featured_drop_2_url", title: "Featured Drop Image 2", description: "Featured drop second card image" },
+  { key: "featured_drop_3_url", title: "Featured Drop Image 3", description: "Featured drop third card image" },
+  { key: "featured_drop_4_url", title: "Featured Drop Image 4", description: "Featured drop fourth card image" },
 ] as const;
 
 const imageRatioSettingKey: Record<(typeof imageConfigs)[number]["key"], string> = {
@@ -44,6 +48,10 @@ const imageRatioSettingKey: Record<(typeof imageConfigs)[number]["key"], string>
   collection_street_url: "collection_street_ratio",
   collection_oversized_url: "collection_oversized_ratio",
   collection_minimal_url: "collection_minimal_ratio",
+  featured_drop_1_url: "featured_drop_1_ratio",
+  featured_drop_2_url: "featured_drop_2_ratio",
+  featured_drop_3_url: "featured_drop_3_ratio",
+  featured_drop_4_url: "featured_drop_4_ratio",
 };
 
 function fileAccepts(file: File) {
@@ -493,7 +501,7 @@ export default function AdminContentPage() {
         <p className="mb-4 font-inter text-sm text-gray-400">3 images for Street, Oversized, Minimal sections</p>
         <div className="grid gap-4 md:grid-cols-3">
           {imageConfigs
-            .filter((item) => item.key !== "hero_image_url")
+            .filter((item) => item.key.startsWith("collection_"))
             .map((config) => (
               <SettingImageUploader
                 key={config.key}
@@ -501,6 +509,40 @@ export default function AdminContentPage() {
                 description={config.description}
                 value={settings[config.key] || ""}
                 aspectRatio={normalizeAspectRatio(settings[imageRatioSettingKey[config.key]] || "original")}
+                onAspectRatioChange={(nextRatio) =>
+                  setSettings((prev) => ({ ...prev, [imageRatioSettingKey[config.key]]: nextRatio }))
+                }
+                onUpload={(file, selectedRatio) =>
+                  uploadImage(
+                    config.key,
+                    file,
+                    selectedRatio === "square" ||
+                      selectedRatio === "portrait" ||
+                      selectedRatio === "landscape" ||
+                      selectedRatio === "widescreen" ||
+                      selectedRatio === "original"
+                      ? selectedRatio
+                      : "original",
+                  )
+                }
+              />
+            ))}
+        </div>
+      </section>
+
+      <section className="mb-6 rounded-2xl border border-[#262626] bg-card p-5">
+        <h3 className="font-bebas text-3xl">Featured Drop Images</h3>
+        <p className="mb-4 font-inter text-sm text-gray-400">4 images shown in Featured Drop cards on landing page</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          {imageConfigs
+            .filter((item) => item.key.startsWith("featured_drop_"))
+            .map((config) => (
+              <SettingImageUploader
+                key={config.key}
+                title={config.title}
+                description={config.description}
+                value={settings[config.key] || ""}
+                aspectRatio={normalizeAspectRatio(settings[imageRatioSettingKey[config.key]] || "square")}
                 onAspectRatioChange={(nextRatio) =>
                   setSettings((prev) => ({ ...prev, [imageRatioSettingKey[config.key]]: nextRatio }))
                 }
